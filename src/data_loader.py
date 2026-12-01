@@ -79,10 +79,13 @@ def _is_categorical_column(series, dataset_name, column_idx):
     return integer_valued and np.unique(values).size <= MAX_INTEGER_CATEGORIES
 
 
-def prepare_dataset_pair(incomplete_path, original_path):
+def prepare_dataset_pair(incomplete_path, original_path, original_df=None, incomplete_df=None):
     #Prepare paired data for GAIN using a complete reference schema.
-    incomplete_df = _read_dataframe(incomplete_path)
-    original_df = _read_dataframe(original_path)
+    #Pre-loaded data frames can be passed to avoid re-reading large files or to use a row sample.
+    if incomplete_df is None:
+        incomplete_df = _read_dataframe(incomplete_path)
+    if original_df is None:
+        original_df = _read_dataframe(original_path)
     if incomplete_df.shape != original_df.shape:
         raise ValueError(
             f"Incomplete and original data shapes differ: {incomplete_df.shape} vs {original_df.shape}"

@@ -129,6 +129,37 @@ python3 main.py --compare --datasets 4-gauss_NN_1,4-gauss_NN_10 --methods Mean,M
 
 GAIN uses a hard-coded random seed of `42`. Repeated runs with the same configuration produce the same GAIN metrics and imputed values. Runtime can differ because it measures execution time.
 
+## Hyperparameter Tuning
+
+```bash
+python3 main.py --tune                 # all datasets
+python3 main.py --tune --dataset Iris  # one base dataset
+```
+
+Tuning (`src/tuning.py`) never uses the original datasets to choose parameters:
+
+1. For each base dataset, three variants are used for tuning (`C_5`, `AL_10`, `NN_20`).
+2. In each, 10% of the *observed* cells are hidden as a validation set. Datasets with more than 5,000 rows are row-subsampled to 5,000 for tuning.
+3. Twelve candidate configurations are trained and scored on the hidden cells (NRMS for numeric columns, 1 − AE for categorical columns, summed for mixed data). The candidates are the previous untuned setting, the GAIN paper's default and 10 seeded random draws from the grid below.
+4. The configuration with the lowest mean validation score is used for every variant of that dataset. The final scores against the original data go into `Table-NRMS-AE.xlsx`, and the chosen settings into its `Key Parameters` column.
+
+| Parameter | Values searched |
+|---|---|
+| Training iterations | 2000, 5000, 10000 (or the old 200 epochs) |
+| Batch size | 64, 128, 256 (or the old 32) |
+| α (reconstruction weight) | 10, 100, 1000 |
+| Hint rate | 0.5, 0.7, 0.9 |
+| Learning rate | 0.0005, 0.001, 0.002 |
+| Hidden width | 1×, 2×, 4× the number of features |
+
+Outputs:
+- `tuning_results.xlsx`, with four sheets: before/after per dataset (untuned GAIN, tuned GAIN, Mean, Median), chosen parameters, every candidate's validation scores, and per-variant results
+- `data/results_tuned/<variant>_imputed.xlsx`, the tuned imputed datasets
+- `data/backups/Table-NRMS-AE.before-tuning.xlsx`, the table before tuning
+- `data/tuning/`, cached tuning decisions and per-variant results (a stopped run picks up where it left off)
+
+Training with a fixed number of iterations costs O(iterations · batch · d · h), which does not grow with the number of rows n. Imputing the data afterwards costs O(n · d · h). This is what makes the full 494,020-row KDD dataset feasible.
+
 ## Output Files
 
 The project generates output in `data/results/`.

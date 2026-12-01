@@ -25,6 +25,8 @@ if __name__ == "__main__":
     parser.add_argument("--compare", action="store_true", help="Compare GAIN against Mean and Median imputation")
     parser.add_argument("--methods", type=str, help="Comma-separated comparison methods: GAIN, Mean, Median")
     parser.add_argument("--compare-output", type=str, default="comparison_results.xlsx", help="Comparison Excel output path")
+    parser.add_argument("--tune", action="store_true", help="Tune GAIN hyperparameters per dataset, then re-run all variants")
+    parser.add_argument("--workers", type=int, default=6, help="Parallel worker processes for --tune")
     args = parser.parse_args()
 
     selected_datasets = parse_dataset_list(args.datasets)
@@ -40,7 +42,13 @@ if __name__ == "__main__":
     print("=== GAIN Data Mining Course Project Pipeline ===")
 
     results_path = "Table-NRMS-AE.xlsx"
-    if args.compare:
+    if args.tune:
+        from src.tuning import run_tuning
+        print("\n--- Tuning GAIN hyperparameters (validation on held-out observed cells) ---")
+        # Tuning works per base dataset, so variant names are reduced to their base name.
+        bases = sorted({name.split('_')[0] for name in selected_datasets}) if selected_datasets else None
+        run_tuning(datasets=bases, workers=args.workers)
+    elif args.compare:
         print("\n--- Running GAIN vs Mean vs Median comparison ---")
         methods = None
         if args.methods:
