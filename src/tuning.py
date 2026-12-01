@@ -334,6 +334,77 @@ def rebuild_summary():
         results = {k: v for k, v in results.items() if not k.startswith("KDD_") or KDD_SAMPLE_NOTE in v["Key Parameters"]}
     write_summary(tuning, list(results.values()))
     export_tuning_excel(tuning, list(results.values()))
+    write_comparison(list(results.values()))
+
+
+COMPARISON_PATH = "comparison_results.xlsx"
+COMPARISON_BACKUP_PATH = "data/backups/comparison_results.before-tuning.xlsx"
+UNTUNED_RESULT_DIR = "data/results"
+
+
+def _existing(path):
+    return path if os.path.exists(path) else None
+
+
+def write_comparison(results):
+    #Rebuild comparison_results.xlsx with tuned GAIN, untuned GAIN, Mean and Median for every variant.
+    if not os.path.exists(COMPARISON_BACKUP_PATH) and os.path.exists(COMPARISON_PATH):
+        shutil.copy2(COMPARISON_PATH, COMPARISON_BACKUP_PATH)
+    old = pd.read_excel(COMPARISON_BACKUP_PATH) if os.path.exists(COMPARISON_BACKUP_PATH) else pd.DataFrame(
+        columns=["Dataset", "Method", "Runtime_s"])
+    old_runtime = old.set_index(["Dataset", "Method"])["Runtime_s"].to_dict()
+    untuned = pd.read_excel(BACKUP_PATH).set_index("Datasets")
+
+    rows = []
+    for row in sorted(results, key=lambda r: r["Datasets"]):
+        name = row["Datasets"]
+        is_kdd = name.startswith("KDD_")
+        tuned_dir = KDD_SAMPLE_DIR if is_kdd else TUNED_RESULT_DIR
+        common = {"Dataset": name, "Missing_Rate": row["Missing_Rate"], "Rows_Evaluated": row["Rows"]}
+        rows.append({**common, "Method": "GAIN", "NRMS": row["NRMS"], "AE": row["AE"],
+                     "Runtime_s": row["Runtime_s"], "Key Parameters": row["Key Parameters"],
+                     "Imputed_File": _existing(os.path.join(tuned_dir, f"{name}_imputed.xlsx"))})
+        if name in untuned.index:
+            # Untuned KDD scores came from a different, earlier 5,000-row sample.
+            rows.append({**common, "Method": "GAIN (untuned)",
+                         "NRMS": untuned.at[name, "NRMS"], "AE": untuned.at[name, "AE"],
+                         "Runtime_s": untuned.at[name, "Runtime_s"],
+                         "Key Parameters": describe_config(UNTUNED_CONFIG) + ("; earlier 5,000-row sample" if is_kdd else ""),
+                         "Imputed_File": None if is_kdd else _existing(os.path.join(UNTUNED_RESULT_DIR, f"{name}_GAIN_imputed.xlsx"))})
+        for method in ("Mean", "Median"):
+            rows.append({**common, "Method": method, "NRMS": row[f"{method}_NRMS"], "AE": row[f"{method}_AE"],
+                         "Runtime_s": old_runtime.get((name, method)),
+                         "Key Parameters": "column mean (numeric), mode (categorical)" if method == "Mean"
+                         else "column median (numeric), mode (categorical)",
+                         "Imputed_File": None if is_kdd else _existing(os.path.join(UNTUNED_RESULT_DIR, f"{name}_{method}_imputed.xlsx"))})
+    comparison = pd.DataFrame(rows, columns=["Dataset", "Method", "NRMS", "AE", "Runtime_s", "Missing_Rate",
+                                             "Rows_Evaluated", "Key Parameters", "Imputed_File"])
+
+    # Method averages and how often tuned GAIN beats both baselines.
+    summary = comparison.groupby("Method", sort=False)[["NRMS", "AE", "Runtime_s"]].mean().reset_index()
+    summary.columns = ["Method", "Mean_NRMS", "Mean_AE", "Mean_Runtime_s"]
+    wide = comparison.pivot(index="Dataset", columns="Method", values=["NRMS", "AE"])
+    nrms, ae = wide["NRMS"].dropna(subset=["GAIN"]), wide["AE"].dropna(subset=["GAIN"])
+    wins = pd.DataFrame([
+        ("Variants with numeric attributes", len(nrms)),
+        ("Tuned GAIN better than untuned GAIN (NRMS)", (nrms["GAIN"] < nrms["GAIN (untuned)"]).mean()),
+        ("Tuned GAIN better than both Mean and Median (NRMS)", (nrms["GAIN"] < nrms[["Mean", "Median"]].min(axis=1)).mean()),
+        ("Variants with categorical attributes", len(ae)),
+        ("Tuned GAIN better than untuned GAIN (AE)", (ae["GAIN"] > ae["GAIN (untuned)"]).mean()),
+        ("Tuned GAIN better than both Mean and Median (AE)", (ae["GAIN"] > ae[["Mean", "Median"]].max(axis=1)).mean()),
+    ], columns=["Measure", "Value"])
+    per_dataset = comparison.assign(Base=comparison["Dataset"].str.split("_").str[0]).pivot_table(
+        index="Base", columns="Method", values=["NRMS", "AE"], aggfunc="mean")
+    per_dataset.columns = [f"{method}_{metric}" for metric, method in per_dataset.columns]
+
+    temp_path = f".tmp_{COMPARISON_PATH}"
+    with pd.ExcelWriter(temp_path) as writer:
+        comparison.to_excel(writer, sheet_name="Comparison", index=False)
+        summary.to_excel(writer, sheet_name="Method Summary", index=False)
+        wins.to_excel(writer, sheet_name="Win Rates", index=False)
+        per_dataset.reset_index().to_excel(writer, sheet_name="Per Dataset", index=False)
+    os.replace(temp_path, COMPARISON_PATH)
+    print(f"Saved comparison to {COMPARISON_PATH}", flush=True)
 
 
 def export_tuning_excel(tuning, results, output_dir=os.path.join(TUNING_DIR, "excel")):

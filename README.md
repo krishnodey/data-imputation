@@ -36,7 +36,7 @@ gain_project/
 ├── Instructions.pdf
 ├── Table-NRMS-AE.xlsx              # final scores (tuned GAIN) and chosen parameters
 ├── tuning_results.xlsx             # before/after comparison and full tuning record
-├── comparison_results.xlsx         # older GAIN vs Mean vs Median comparison (untuned)
+├── comparison_results.xlsx         # tuned GAIN vs untuned GAIN vs Mean vs Median, all variants
 ├── data/
 │   ├── incomplete_datasets/        # course input: incomplete datasets
 │   ├── original_datasets/          # course input: complete datasets for NRMS/AE
@@ -76,7 +76,7 @@ pip install numpy pandas scikit-learn torch openpyxl matplotlib
 python3 main.py --tune                    # all datasets except full KDD (see below)
 python3 main.py --tune --dataset Iris     # one dataset
 python -m src.tuning --kdd-sample         # KDD on the 5,000-row sample
-python -m src.tuning --summary            # rebuild tuning_results.xlsx and tuning/excel/ from saved results
+python -m src.tuning --summary            # rebuild tuning_results.xlsx, comparison_results.xlsx and tuning/excel/ from saved results
 ```
 
 Use the dataset names from the table: `Iris`, `Wine`, `Glass`, `Sheart`, `BUPA`, `Ionosphere`, `Sonar`, `4-gauss`, `BCW`, `PID`, `DERM`, `Difdoug`, `CNP`, `Yeast`, `Spam`, `Letter`, `TTTEG`, `HOV`, `MUSH`, `Splice`, `C4`, `Aheart`, `Credit`, `Abalone`, `Adult`.
@@ -143,20 +143,22 @@ These files in `data/results_tuned/KDD_sample5k/` let the scores be checked:
 |---|---|
 | `Table-NRMS-AE.xlsx` | Tuned NRMS/AE, chosen parameters (`Key Parameters`) and runtime for all 1,144 variants. The summary block at the bottom has per-dataset averages and dataset sizes. |
 | `tuning_results.xlsx` | Four sheets: Before vs After, Chosen Parameters, Candidate Scores, Per Variant |
+| `comparison_results.xlsx` | Four sheets: Comparison (tuned GAIN, untuned GAIN, Mean and Median for each of the 1,144 variants), Method Summary, Win Rates, Per Dataset |
 | `data/results_tuned/<variant>_imputed.xlsx` | Tuned imputed datasets (1,100 files) |
 | `data/results_tuned/KDD_sample5k/` | KDD imputed sample files (44), plus the sample's row indices and original rows |
 | `data/tuning/excel/<dataset>_tuning.xlsx` | Per-dataset tuning record: chosen parameters, all candidate scores, variant results |
 | `data/tuning/*.json`, `data/tuning/variants*/` | Cache used to resume runs (same information as the Excel files) |
 | `data/backups/Table-NRMS-AE.before-tuning.xlsx` | The table before tuning |
 | `data/backups/Table-NRMS-AE.before-summary-rebuild.xlsx` | The table before its summary block was rebuilt |
+| `data/backups/comparison_results.before-tuning.xlsx` | The comparison file before tuning |
 
 ## Older Untuned Workflow
 
 These commands use the original fixed settings: 200 epochs, batch 32, α = 100, hint 0.9, lr 0.001, hidden width 2×.
 
-> **Warning:** both commands write untuned GAIN scores back into `Table-NRMS-AE.xlsx`, overwriting the tuned scores for the datasets they run. They leave the `Key Parameters` column unchanged, so that column would then no longer match the scores.
+> **Warning:** both commands write untuned GAIN scores back into `Table-NRMS-AE.xlsx`, overwriting the tuned scores for the datasets they run. They leave the `Key Parameters` column unchanged, so that column would then no longer match the scores. `--compare` also adds untuned rows to `comparison_results.xlsx` under the method name "GAIN", next to the tuned rows.
 >
-> To experiment without touching the table, work on a copy of the project, or restore the table afterwards with `git checkout Table-NRMS-AE.xlsx`.
+> To experiment without touching these files, work on a copy of the project. If you do run them here, restore the table afterwards with `git checkout Table-NRMS-AE.xlsx` (after committing the tuned version), and rebuild the comparison with `python -m src.tuning --summary`.
 
 ```bash
 python3 main.py 4-gauss_NN_1                         # one variant
