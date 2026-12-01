@@ -1,19 +1,4 @@
-"""Hyperparameter tuning for GAIN without touching the original (ground-truth) data.
 
-Protocol
---------
-1. For every base dataset, pick up to 3 representative incomplete variants
-   (different missingness mechanisms and rates).
-2. In each tuning variant, hide a random 10% of the *observed* cells. These
-   hidden cells are the validation set: their true values are known from the
-   incomplete file itself, so the original datasets are never used for selection.
-3. Train GAIN with every candidate configuration on the reduced data, impute the
-   hidden cells and score them (NRMS for numeric columns, 1 - AE for categorical
-   columns, summed for mixed data). Large datasets are row-subsampled for tuning.
-4. The configuration with the lowest mean validation score is chosen for the
-   dataset and used for all of its variants in the final run, which is then
-   evaluated against the original datasets exactly as before.
-"""
 import json
 import os
 import random
@@ -348,6 +333,31 @@ def rebuild_summary():
     if os.path.isdir(KDD_SAMPLE_CACHE) and os.listdir(KDD_SAMPLE_CACHE):
         results = {k: v for k, v in results.items() if not k.startswith("KDD_") or KDD_SAMPLE_NOTE in v["Key Parameters"]}
     write_summary(tuning, list(results.values()))
+    export_tuning_excel(tuning, list(results.values()))
+
+
+def export_tuning_excel(tuning, results, output_dir=os.path.join(TUNING_DIR, "excel")):
+    #Write one readable Excel file per dataset with its tuning record and final variant results.
+    os.makedirs(output_dir, exist_ok=True)
+    results_df = pd.DataFrame(results)
+    for base, info in sorted(tuning.items()):
+        chosen = pd.DataFrame([
+            ("Dataset", base),
+            ("Chosen parameters", describe_config(info["best_config"])),
+            ("Chosen candidate", info["best_index"]),
+            ("Validation score (tuned)", info["best_val_score"]),
+            ("Validation score (untuned)", info["untuned_val_score"]),
+            ("Tuning variants", ", ".join(info["tuning_variants"])),
+            ("Rows used for tuning", info["tuning_rows"]),
+            ("Tuning time (s)", info["tuning_time_s"]),
+        ], columns=["Item", "Value"])
+        candidates = pd.DataFrame(info["candidate_rows"])
+        variants = results_df[results_df["Datasets"].str.split("_").str[0] == base].sort_values("Datasets")
+        with pd.ExcelWriter(os.path.join(output_dir, f"{base}_tuning.xlsx")) as writer:
+            chosen.to_excel(writer, sheet_name="Chosen Parameters", index=False)
+            candidates.to_excel(writer, sheet_name="Candidate Scores", index=False)
+            variants.to_excel(writer, sheet_name="Variant Results", index=False)
+    print(f"Saved per-dataset tuning records to {output_dir}/", flush=True)
 
 
 def _variant_names():
@@ -424,7 +434,8 @@ def run_tuning(datasets=None, workers=6, large_workers=3, large_threshold_bytes=
                 upsert_rows(RESULTS_TABLE, [{k: row[k] for k in ("Datasets", "NRMS", "AE", "Key Parameters", "Runtime_s")}], ["Datasets"])
                 print(f"[run] {len(results)}/{total} {name} | NRMS {row['NRMS']} | AE {row['AE']} | {row['Runtime_s']:.1f}s", flush=True)
 
-    write_summary(tuning, results)
+    # Rebuild from all cached results so a single-dataset run keeps the other datasets in the summary.
+    rebuild_summary()
     return tuning, results
 
 
