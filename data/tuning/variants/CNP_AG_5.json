@@ -1,0 +1,1 @@
+{"Datasets": "CNP_AG_5", "NRMS": 0.21552333850536656, "AE": null, "Key Parameters": "iterations=2000, batch=256, alpha=10, hint=0.5, lr=0.001, hidden=1d", "Runtime_s": 2.0445266659371555, "Mean_NRMS": 0.18636984905785633, "Mean_AE": null, "Median_NRMS": 0.18640383153865828, "Median_AE": null, "Rows": 4000, "Missing_Rate": 0.05}

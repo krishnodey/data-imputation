@@ -1,0 +1,1 @@
+{"Datasets": "Glass_AG_1", "NRMS": 0.002815267291551113, "AE": null, "Key Parameters": "iterations=10000, batch=256, alpha=100, hint=0.9, lr=0.001, hidden=1d", "Runtime_s": 14.110037666046992, "Mean_NRMS": 0.0052498987315382425, "Mean_AE": null, "Median_NRMS": 0.005915456674453609, "Median_AE": null, "Rows": 214, "Missing_Rate": 0.009345794392523364}

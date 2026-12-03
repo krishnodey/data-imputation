@@ -1,0 +1,1 @@
+{"Datasets": "Spam_NE_5", "NRMS": 0.31449496844333347, "AE": null, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=2d", "Runtime_s": 28.664755834033713, "Mean_NRMS": 0.36857796272716653, "Mean_AE": null, "Median_NRMS": 0.3868952239931364, "Median_AE": null, "Rows": 4597, "Missing_Rate": 0.04979601494491068}

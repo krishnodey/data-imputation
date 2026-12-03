@@ -1,0 +1,1 @@
+{"Datasets": "Credit_NG_1", "NRMS": 0.14767548937651134, "AE": 0.5, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=2d", "Runtime_s": 14.934072082978673, "Mean_NRMS": 0.1420132563248546, "Mean_AE": 0.5185185185185185, "Median_NRMS": 0.14815599888628114, "Median_AE": 0.5185185185185185, "Rows": 653, "Missing_Rate": 0.009188361408882083}

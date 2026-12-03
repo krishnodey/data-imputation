@@ -1,0 +1,1 @@
+{"Datasets": "Iris_NW_5", "NRMS": 0.0239137084933839, "AE": null, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 1.7116181659512222, "Mean_NRMS": 0.06658689158354401, "Mean_AE": null, "Median_NRMS": 0.06069478809297015, "Median_AE": null, "Rows": 150, "Missing_Rate": 0.04666666666666667}

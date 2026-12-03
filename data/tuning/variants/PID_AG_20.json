@@ -1,0 +1,1 @@
+{"Datasets": "PID_AG_20", "NRMS": 0.29593949768635947, "AE": 0.0, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 2.4512674579164013, "Mean_NRMS": 0.31189025079904337, "Mean_AE": 0.10526315789473684, "Median_NRMS": 0.32951670892922014, "Median_AE": 0.10526315789473684, "Rows": 768, "Missing_Rate": 0.19791666666666666}

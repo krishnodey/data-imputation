@@ -1,0 +1,1 @@
+{"Datasets": "Aheart_AE_20", "NRMS": 0.13435505139923873, "AE": null, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=2d", "Runtime_s": 11.884055582922883, "Mean_NRMS": 0.09848185489935365, "Mean_AE": null, "Median_NRMS": 0.10219529646140556, "Median_AE": null, "Rows": 462, "Missing_Rate": 0.1924001924001924}

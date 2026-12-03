@@ -1,0 +1,1 @@
+{"Datasets": "Letter_NW_5", "NRMS": 0.07905939397489221, "AE": null, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 2.209623917005956, "Mean_NRMS": 0.09724538140526803, "Mean_AE": null, "Median_NRMS": 0.09886967398580183, "Median_AE": null, "Rows": 20000, "Missing_Rate": 0.05}

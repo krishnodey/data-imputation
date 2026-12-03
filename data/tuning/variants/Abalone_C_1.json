@@ -1,0 +1,1 @@
+{"Datasets": "Abalone_C_1", "NRMS": 0.010025124185288921, "AE": 0.17647058823529413, "Key Parameters": "iterations=2000, batch=256, alpha=1000, hint=0.9, lr=0.002, hidden=2d", "Runtime_s": 2.398515999899246, "Mean_NRMS": 0.04393617008596325, "Mean_AE": 0.5, "Median_NRMS": 0.043572674115975304, "Median_AE": 0.5, "Rows": 4177, "Missing_Rate": 0.009995211874551112}

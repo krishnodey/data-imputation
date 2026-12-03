@@ -2,6 +2,7 @@
 import itertools
 import json
 import os
+import random
 import re
 import shutil
 import time
@@ -23,9 +24,18 @@ INCOMPLETE_DIR = "data/incomplete_datasets"
 ORIGINAL_DIR = "data/original_datasets"
 BACKUP_PATH = "data/backups/Table-NRMS-AE.before-tuning.xlsx"
 
-TUNED_RESULT_DIR = "data/results_tuned"
-TUNING_DIR = "data/tuning_grid"
-SUMMARY_PATH = "tuning_results.xlsx"
+# Search strategy: "grid" or "random".
+# Read from the environment so worker processes use the same mode as the parent.
+SEARCH = os.environ.get("GAIN_SEARCH", "grid")
+if SEARCH == "grid":
+    TUNED_RESULT_DIR = "data/results_tuned"
+    TUNING_DIR = "data/tuning_grid"
+    SUMMARY_PATH = "tuning_results.xlsx"
+else:
+    TUNED_RESULT_DIR = "data/results_random_search"
+    TUNING_DIR = "data/tuning"
+    SUMMARY_PATH = "tuning_results_random_search.xlsx"
+RANDOM_TUNING_DIR = "data/tuning"
 
 VALIDATION_FRACTION = 0.10
 TUNE_MAX_ROWS = 5000
@@ -36,9 +46,21 @@ VARIANT_PATTERN = re.compile(r"^.+_[A-Z]+_\d+$")
 # The configuration used before tuning (epoch-based training).
 UNTUNED_CONFIG = {"iterations": None, "epochs": 200, "batch_size": 32, "alpha": 100,
                   "p_hint": 0.9, "lr": 1e-3, "hidden_mult": 2}
+# The defaults recommended in the original GAIN paper (Yoon et al., 2018).
+PAPER_CONFIG = {"iterations": 10000, "epochs": None, "batch_size": 128, "alpha": 100,
+                "p_hint": 0.9, "lr": 1e-3, "hidden_mult": 1}
+SEARCH_SPACE = {
+    "iterations": [2000, 5000, 10000],
+    "batch_size": [64, 128, 256],
+    "alpha": [10, 100, 1000],
+    "p_hint": [0.5, 0.7, 0.9],
+    "lr": [5e-4, 1e-3, 2e-3],
+    "hidden_mult": [1, 2, 4],
+}
+N_RANDOM_CANDIDATES = 10
 
 # Grid search: every combination of these values (3^4 = 81 configurations).
-# Batch size and learning rate are fixed to keep the search affordable.
+# Batch size and learning rate are fixed at the values most often selected by the random search.
 GRID_SPACE = {
     "iterations": [2000, 5000, 10000],
     "alpha": [10, 100, 1000],
@@ -49,9 +71,21 @@ GRID_FIXED = {"batch_size": 256, "lr": 2e-3, "epochs": None}
 
 
 def candidate_configs():
-    #Every combination in the grid.
-    keys = list(GRID_SPACE)
-    return [{**GRID_FIXED, **dict(zip(keys, values))} for values in itertools.product(*GRID_SPACE.values())]
+    #Grid mode: the full grid. Random mode: two anchors plus a seeded random sample.
+    if SEARCH == "grid":
+        keys = list(GRID_SPACE)
+        return [{**GRID_FIXED, **dict(zip(keys, values))} for values in itertools.product(*GRID_SPACE.values())]
+    rng = random.Random(TUNING_SEED)
+    candidates = [dict(UNTUNED_CONFIG), dict(PAPER_CONFIG)]
+    seen = {json.dumps(c, sort_keys=True) for c in candidates}
+    while len(candidates) < 2 + N_RANDOM_CANDIDATES:
+        config = {key: rng.choice(values) for key, values in SEARCH_SPACE.items()}
+        config["epochs"] = None
+        key = json.dumps(config, sort_keys=True)
+        if key not in seen:
+            seen.add(key)
+            candidates.append(config)
+    return candidates
 
 
 def describe_config(config):
@@ -123,7 +157,7 @@ def validation_score(prepared, data, mask, holdout, imputed_scaled):
 
 
 def tune_variant(base, variant, v_idx):
-    #Score every grid configuration (and the untuned reference) on one tuning variant.
+    #Score every candidate (and, in grid mode, the untuned reference) on one tuning variant.
     cache_path = os.path.join(TUNING_DIR, "partial", f"{variant}.json")
     if os.path.exists(cache_path):
         with open(cache_path) as handle:
@@ -160,7 +194,7 @@ def tune_variant(base, variant, v_idx):
             "Val_Score": score, "Train_s": seconds,
         })
     # The untuned setting is scored for reference only; it is not a grid candidate.
-    untuned_score = evaluate(UNTUNED_CONFIG)[0]
+    untuned_score = evaluate(UNTUNED_CONFIG)[0] if SEARCH == "grid" else scores[0]
 
     result = {"Dataset": base, "Tuning_Variant": variant, "scores": scores, "untuned_score": untuned_score,
               "rows_used": int(data.shape[0]), "time_s": time.perf_counter() - start, "candidate_rows": rows_out}
@@ -185,7 +219,7 @@ def tune_base(base, tuning_variants, partials=None):
     best = int(np.argmin(mean_scores))
     result = {
         "Dataset": base,
-        "search": "grid",
+        "search": SEARCH,
         "n_candidates": len(candidates),
         "best_index": best,
         "best_config": candidates[best],
@@ -349,13 +383,32 @@ def rebuild_summary():
     write_comparison(list(results.values()))
 
 
-COMPARISON_PATH = "comparison_results.xlsx"
+COMPARISON_PATH = "comparison_results.xlsx" if SEARCH == "grid" else "comparison_results_random_search.xlsx"
+RANDOM_RESULT_DIR = "data/results_random_search"
 COMPARISON_BACKUP_PATH = "data/backups/comparison_results.before-tuning.xlsx"
 UNTUNED_RESULT_DIR = "data/results"
 
 
 def _existing(path):
     return path if os.path.exists(path) else None
+
+
+def _random_search_results():
+    #Final per-variant results of the earlier random search (KDD from its sample run), keyed by variant.
+    if SEARCH != "grid":
+        return {}
+    results = {}
+    for folder in (os.path.join(RANDOM_TUNING_DIR, "variants"), os.path.join(RANDOM_TUNING_DIR, "variants_kdd_sample")):
+        if not os.path.isdir(folder):
+            continue
+        for path in sorted(os.listdir(folder)):
+            if path.endswith(".json"):
+                with open(os.path.join(folder, path)) as handle:
+                    row = json.load(handle)
+                if row["Datasets"].startswith("KDD_") and KDD_SAMPLE_NOTE not in row["Key Parameters"]:
+                    continue  # full-KDD rows from the stopped run are not used
+                results[row["Datasets"]] = row
+    return results
 
 
 def write_comparison(results):
@@ -366,6 +419,7 @@ def write_comparison(results):
         columns=["Dataset", "Method", "Runtime_s"])
     old_runtime = old.set_index(["Dataset", "Method"])["Runtime_s"].to_dict()
     untuned = pd.read_excel(BACKUP_PATH).set_index("Datasets")
+    random_results = _random_search_results()
 
     rows = []
     for row in sorted(results, key=lambda r: r["Datasets"]):
@@ -376,6 +430,12 @@ def write_comparison(results):
         rows.append({**common, "Method": "GAIN", "NRMS": row["NRMS"], "AE": row["AE"],
                      "Runtime_s": row["Runtime_s"], "Key Parameters": row["Key Parameters"],
                      "Imputed_File": _existing(os.path.join(tuned_dir, f"{name}_imputed.xlsx"))})
+        if name in random_results:
+            r = random_results[name]
+            random_dir = os.path.join(RANDOM_RESULT_DIR, "KDD_sample5k") if is_kdd else RANDOM_RESULT_DIR
+            rows.append({**common, "Method": "GAIN (random search)", "NRMS": r["NRMS"], "AE": r["AE"],
+                         "Runtime_s": r["Runtime_s"], "Key Parameters": r["Key Parameters"],
+                         "Imputed_File": _existing(os.path.join(random_dir, f"{name}_imputed.xlsx"))})
         if name in untuned.index:
             # Untuned KDD scores came from a different, earlier 5,000-row sample.
             rows.append({**common, "Method": "GAIN (untuned)",
@@ -405,6 +465,11 @@ def write_comparison(results):
         ("Tuned GAIN better than untuned GAIN (AE)", (ae["GAIN"] > ae["GAIN (untuned)"]).mean()),
         ("Tuned GAIN better than both Mean and Median (AE)", (ae["GAIN"] > ae[["Mean", "Median"]].max(axis=1)).mean()),
     ], columns=["Measure", "Value"])
+    if "GAIN (random search)" in wide["NRMS"].columns:
+        wins = pd.concat([wins, pd.DataFrame([
+            ("Grid-search GAIN better than random-search GAIN (NRMS)", (nrms["GAIN"] < nrms["GAIN (random search)"]).mean()),
+            ("Grid-search GAIN better than random-search GAIN (AE)", (ae["GAIN"] > ae["GAIN (random search)"]).mean()),
+        ], columns=["Measure", "Value"])], ignore_index=True)
     per_dataset = comparison.assign(Base=comparison["Dataset"].str.split("_").str[0]).pivot_table(
         index="Base", columns="Method", values=["NRMS", "AE"], aggfunc="mean")
     per_dataset.columns = [f"{method}_{metric}" for metric, method in per_dataset.columns]
@@ -481,7 +546,7 @@ def run_tuning(datasets=None, workers=6):
         wanted = {d.lower() for d in datasets}
         by_base = {b: v for b, v in by_base.items() if b.lower() in wanted}
     bases = sorted(by_base, key=_base_size, reverse=True)
-    print(f"grid search: {len(candidate_configs())} candidates, {len(bases)} dataset(s): {', '.join(bases)}", flush=True)
+    print(f"{SEARCH} search: {len(candidate_configs())} candidates, {len(bases)} dataset(s): {', '.join(bases)}", flush=True)
 
     # Phase 1: score every candidate on every tuning variant (one job per variant for load balance).
     tuning_variants = {b: _pick_tuning_variants(b, by_base[b]) for b in bases}
@@ -535,6 +600,10 @@ def write_summary(tuning, results):
         return
     variants = variants.rename(columns={"NRMS": "Tuned_NRMS", "AE": "Tuned_AE"})
     variants = before.merge(variants, on="Datasets", how="right")
+    random_results = _random_search_results()
+    if random_results:
+        variants.insert(3, "Random_NRMS", variants["Datasets"].map(lambda n: random_results.get(n, {}).get("NRMS")))
+        variants.insert(4, "Random_AE", variants["Datasets"].map(lambda n: random_results.get(n, {}).get("AE")))
     variants.insert(0, "Base", variants["Datasets"].str.split("_").str[0])
     variants = variants.sort_values("Datasets")
 
@@ -550,8 +619,12 @@ def write_summary(tuning, results):
     } for base, info in sorted(tuning.items())])
     candidates = pd.DataFrame([row for info in tuning.values() for row in info["candidate_rows"]])
 
-    metric_cols = ["Untuned_NRMS", "Tuned_NRMS", "Mean_NRMS", "Median_NRMS",
-                   "Untuned_AE", "Tuned_AE", "Mean_AE", "Median_AE", "Runtime_s"]
+    if random_results:
+        metric_cols = ["Untuned_NRMS", "Random_NRMS", "Tuned_NRMS", "Mean_NRMS", "Median_NRMS",
+                       "Untuned_AE", "Random_AE", "Tuned_AE", "Mean_AE", "Median_AE", "Runtime_s"]
+    else:
+        metric_cols = ["Untuned_NRMS", "Tuned_NRMS", "Mean_NRMS", "Median_NRMS",
+                       "Untuned_AE", "Tuned_AE", "Mean_AE", "Median_AE", "Runtime_s"]
     per_dataset = variants.groupby("Base")[metric_cols].mean().reset_index()
     overall = variants[metric_cols].mean().to_frame("Average over all variants").T.reset_index(names="Base")
 
@@ -566,7 +639,7 @@ def write_summary(tuning, results):
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Tune GAIN hyperparameters per dataset with an 81-configuration grid search")
+    parser = argparse.ArgumentParser(description="Tune GAIN hyperparameters per dataset")
     parser.add_argument("--datasets", type=str, help="Comma-separated base dataset names (default: all)")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--kdd-sample", action="store_true", help="Run all KDD variants on a 5,000-row random sample")

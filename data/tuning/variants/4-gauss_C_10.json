@@ -1,0 +1,1 @@
+{"Datasets": "4-gauss_C_10", "NRMS": 0.21938424071584375, "AE": null, "Key Parameters": "iterations=10000, batch=128, alpha=100, hint=0.9, lr=0.001, hidden=1d", "Runtime_s": 10.64486899995245, "Mean_NRMS": 0.2150177313111815, "Mean_AE": null, "Median_NRMS": 0.22461858582491717, "Median_AE": null, "Rows": 800, "Missing_Rate": 0.1}

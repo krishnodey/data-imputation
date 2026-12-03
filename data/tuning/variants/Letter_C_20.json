@@ -1,0 +1,1 @@
+{"Datasets": "Letter_C_20", "NRMS": 0.1291137226948366, "AE": null, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 2.16448604199104, "Mean_NRMS": 0.15584482443100525, "Mean_AE": null, "Median_NRMS": 0.15780586428115928, "Median_AE": null, "Rows": 20000, "Missing_Rate": 0.2}

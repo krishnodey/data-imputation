@@ -1,0 +1,1 @@
+{"Datasets": "MUSH_AW_5", "NRMS": null, "AE": 0.547325769854133, "Key Parameters": "iterations=2000, batch=256, alpha=10, hint=0.5, lr=0.001, hidden=1d", "Runtime_s": 2.9057762500597164, "Mean_NRMS": null, "Mean_AE": 0.546191247974068, "Median_NRMS": null, "Median_AE": 0.546191247974068, "Rows": 5644, "Missing_Rate": 0.049690741575929384}

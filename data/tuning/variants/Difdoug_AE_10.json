@@ -1,0 +1,1 @@
+{"Datasets": "Difdoug_AE_10", "NRMS": 0.29659165830396017, "AE": null, "Key Parameters": "iterations=10000, batch=256, alpha=100, hint=0.9, lr=0.001, hidden=1d", "Runtime_s": 16.747244916972704, "Mean_NRMS": 0.16713141190530975, "Mean_AE": null, "Median_NRMS": 0.1671643158499601, "Median_AE": null, "Rows": 400, "Missing_Rate": 0.09125}

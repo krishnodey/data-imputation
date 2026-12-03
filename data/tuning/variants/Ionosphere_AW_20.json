@@ -1,0 +1,1 @@
+{"Datasets": "Ionosphere_AW_20", "NRMS": 0.5192031900842226, "AE": null, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 3.288418250042014, "Mean_NRMS": 0.45017145461748354, "Mean_AE": null, "Median_NRMS": 0.4813881144612114, "Median_AE": null, "Rows": 351, "Missing_Rate": 0.19658119658119658}

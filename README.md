@@ -84,6 +84,7 @@ python3 main.py --tune                    # grid search + final runs for all dat
 python3 main.py --tune --dataset Iris     # one dataset
 python -m src.tuning --kdd-sample         # KDD only, on the 5,000-row sample
 python -m src.tuning --summary            # rebuild tuning_results.xlsx, comparison_results.xlsx and tuning_grid/excel/ from saved results
+GAIN_SEARCH=random python -m src.tuning --summary   # rebuild the *_random_search.xlsx files
 ```
 
 Use the dataset names from the table: `Iris`, `Wine`, `Glass`, `Sheart`, `BUPA`, `Ionosphere`, `Sonar`, `4-gauss`, `BCW`, `PID`, `DERM`, `Difdoug`, `CNP`, `Yeast`, `Spam`, `Letter`, `TTTEG`, `HOV`, `MUSH`, `Splice`, `C4`, `Aheart`, `Credit`, `Abalone`, `Adult`.
@@ -97,7 +98,7 @@ python3 main.py --tune --dataset Iris
 
 For KDD, the cache files are `data/tuning_grid/KDD_tuning.json`, `data/tuning_grid/partial/KDD_*.json` and `data/tuning_grid/variants_kdd_sample/KDD_*.json`.
 
-`src/tuning.py` now does grid search only. The earlier random-search code was removed; its saved results (`data/tuning/`, `data/results_random_search/`, `*_random_search.xlsx`) are kept as a record but are no longer produced or read by the code.
+The search mode is set by the `GAIN_SEARCH` environment variable: `grid` (default, the final method) or `random` (the earlier search, whose cache is in `data/tuning/`).
 
 Do not run two commands at the same time. They all write to `Table-NRMS-AE.xlsx`.
 

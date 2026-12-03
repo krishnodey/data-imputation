@@ -1,0 +1,1 @@
+{"Datasets": "PID_NW_1", "NRMS": 0.03692346101160893, "AE": 0.0, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 2.0288936250144616, "Mean_NRMS": 0.03744508437241077, "Mean_AE": 0.4166666666666667, "Median_NRMS": 0.030731612530527575, "Median_AE": 0.4166666666666667, "Rows": 768, "Missing_Rate": 0.0078125}

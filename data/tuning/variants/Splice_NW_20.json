@@ -1,0 +1,1 @@
+{"Datasets": "Splice_NW_20", "NRMS": null, "AE": 0.2663249211356467, "Key Parameters": "iterations=2000, batch=256, alpha=1000, hint=0.9, lr=0.002, hidden=2d", "Runtime_s": 6.172404707991518, "Mean_NRMS": null, "Mean_AE": 0.1555993690851735, "Median_NRMS": null, "Median_AE": 0.1555993690851735, "Rows": 3190, "Missing_Rate": 0.1987460815047022}

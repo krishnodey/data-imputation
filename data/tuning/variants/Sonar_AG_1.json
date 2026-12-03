@@ -1,0 +1,1 @@
+{"Datasets": "Sonar_AG_1", "NRMS": 0.04232735100967974, "AE": null, "Key Parameters": "iterations=2000, batch=128, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 3.743073165998794, "Mean_NRMS": 0.056918238432332235, "Mean_AE": null, "Median_NRMS": 0.05969154689078476, "Median_AE": null, "Rows": 208, "Missing_Rate": 0.009615384615384616}

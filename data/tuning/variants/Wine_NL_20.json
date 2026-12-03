@@ -1,0 +1,1 @@
+{"Datasets": "Wine_NL_20", "NRMS": 0.09585559509229544, "AE": null, "Key Parameters": "iterations=2000, batch=256, alpha=10, hint=0.5, lr=0.001, hidden=1d", "Runtime_s": 2.5461246670456603, "Mean_NRMS": 0.12333250284126968, "Mean_AE": null, "Median_NRMS": 0.13361137287616612, "Median_AE": null, "Rows": 178, "Missing_Rate": 0.19706136560069146}

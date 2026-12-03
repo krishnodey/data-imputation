@@ -1,0 +1,1 @@
+{"Datasets": "KDD_C_20", "NRMS": 0.025219304174526433, "AE": 0.8983032578259642, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=2d", "Runtime_s": 15.330100834020413, "Mean_NRMS": 0.025156974790738827, "Mean_AE": 0.9265860656567522, "Median_NRMS": 0.02514875654851424, "Median_AE": 0.9265860656567522, "Rows": 494020, "Missing_Rate": 0.2}
