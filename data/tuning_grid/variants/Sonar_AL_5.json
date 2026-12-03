@@ -1,0 +1,1 @@
+{"Datasets": "Sonar_AL_5", "NRMS": 0.10629835200986194, "AE": null, "Key Parameters": "iterations=2000, batch=256, alpha=1000, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 5.438415165990591, "Mean_NRMS": 0.12122207889010421, "Mean_AE": null, "Median_NRMS": 0.12748637208907068, "Median_AE": null, "Rows": 208, "Missing_Rate": 0.04807692307692308}

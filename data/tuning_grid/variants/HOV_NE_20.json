@@ -1,0 +1,1 @@
+{"Datasets": "HOV_NE_20", "NRMS": null, "AE": 0.7554945054945055, "Key Parameters": "iterations=5000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=2d", "Runtime_s": 5.808578458032571, "Mean_NRMS": null, "Mean_AE": 0.5563186813186813, "Median_NRMS": null, "Median_AE": 0.5563186813186813, "Rows": 232, "Missing_Rate": 0.1961206896551724}

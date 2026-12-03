@@ -1,0 +1,1 @@
+{"Datasets": "TTTEG_NW_20", "NRMS": null, "AE": 0.4194117647058824, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=1d", "Runtime_s": 11.828613000106998, "Mean_NRMS": null, "Mean_AE": 0.3982352941176471, "Median_NRMS": null, "Median_AE": 0.3982352941176471, "Rows": 958, "Missing_Rate": 0.19717003015541637}

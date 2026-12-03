@@ -1,0 +1,1 @@
+{"Datasets": "BCW_NL_20", "NRMS": null, "AE": 0.42441860465116277, "Key Parameters": "iterations=10000, batch=256, alpha=10, hint=0.7, lr=0.002, hidden=4d", "Runtime_s": 11.533215582952835, "Mean_NRMS": null, "Mean_AE": 0.462624584717608, "Median_NRMS": null, "Median_AE": 0.462624584717608, "Rows": 683, "Missing_Rate": 0.19586790304213436}

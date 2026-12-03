@@ -1,0 +1,1 @@
+{"Datasets": "BUPA_NW_10", "NRMS": 0.07360209214459253, "AE": null, "Key Parameters": "iterations=10000, batch=256, alpha=10, hint=0.5, lr=0.002, hidden=1d", "Runtime_s": 10.29759374994319, "Mean_NRMS": 0.0803780886453683, "Mean_AE": null, "Median_NRMS": 0.07960464630810195, "Median_AE": null, "Rows": 345, "Missing_Rate": 0.09710144927536232}

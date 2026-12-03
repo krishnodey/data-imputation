@@ -1,0 +1,1 @@
+{"Datasets": "DERM_AW_20", "NRMS": null, "AE": 0.6370463078848561, "Key Parameters": "iterations=5000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=4d", "Runtime_s": 14.709686000016518, "Mean_NRMS": null, "Mean_AE": 0.7117229870671673, "Median_NRMS": null, "Median_AE": 0.7117229870671673, "Rows": 358, "Missing_Rate": 0.19692737430167598}

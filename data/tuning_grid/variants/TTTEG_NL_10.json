@@ -1,0 +1,1 @@
+{"Datasets": "TTTEG_NL_10", "NRMS": null, "AE": 0.4206730769230769, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=1d", "Runtime_s": 11.496978083974682, "Mean_NRMS": null, "Mean_AE": 0.4026442307692308, "Median_NRMS": null, "Median_AE": 0.4026442307692308, "Rows": 958, "Missing_Rate": 0.09649733240547437}

@@ -12,20 +12,23 @@ The project:
 - compares GAIN with mean and median imputation
 - saves every imputed dataset and writes the scores to `Table-NRMS-AE.xlsx`
 
-## Current Results (tuned GAIN)
+## Current Results (grid-search-tuned GAIN)
 
 Averages over all 1,144 dataset variants:
 
-| Metric | Untuned GAIN | **Tuned GAIN** | Mean | Median |
-|---|---|---|---|---|
-| NRMS (lower is better) | 0.226 | **0.153** | 0.149 | 0.152 |
-| AE (higher is better) | 0.490 | **0.524** | 0.560 | 0.560 |
+| Metric | Untuned GAIN | Random-search GAIN | **Grid-search GAIN** | Mean | Median |
+|---|---|---|---|---|---|
+| NRMS (lower is better) | 0.226 | 0.153 | **0.174** | 0.149 | 0.152 |
+| AE (higher is better) | 0.490 | 0.524 | **0.532** | 0.560 | 0.560 |
+| Median NRMS over variants | 0.108 | 0.089 | **0.091** | 0.104 | 0.107 |
 
-- Tuning lowered GAIN's NRMS by 32%. On numeric data, tuned GAIN is now on par with Mean and Median, and beats both on 54% of numeric variants.
+- Grid search lowered GAIN's mean NRMS by 23% and raised its AE by 4 points compared with untuned GAIN. It is better than untuned GAIN on 72% of numeric variants and 67% of categorical variants.
+- GAIN has the lowest NRMS of the three methods (GAIN, Mean, Median) on 439 of 855 numeric variants (51%). Its median NRMS (0.091) is below Mean's (0.104).
+- Grid search and random search finish about even: grid search is better on 44% of numeric and 47% of categorical variants. The mean NRMS gap comes almost entirely from Spam, where a few variants blow up (for example Spam_AE_10, NRMS 7.5). Excluding Spam, the means are 0.147 (grid) and 0.141 (random). GAN training is noisy, so the same configuration can score differently from one run to the next, which is enough to change which configuration wins.
 - On categorical data, GAIN still trails the mode baseline. The likely cause is the encoding: categories are coded as integers, GAIN predicts a continuous value, and that value is rounded back to a category.
 - KDD (494,020 rows) was evaluated on a fixed 5,000-row random sample. See [KDD](#kdd).
 
-Results per dataset are in `tuning_results.xlsx` (sheet "Before vs After") and in the summary block at the bottom of `Table-NRMS-AE.xlsx`.
+Results per dataset are in `tuning_results.xlsx` (sheet "Before vs After"), in `comparison_results.xlsx` (sheet "Per Dataset"), and in the summary block at the bottom of `Table-NRMS-AE.xlsx`.
 
 ## Folder Structure
 
@@ -34,16 +37,20 @@ gain_project/
 ├── main.py
 ├── README.md
 ├── Instructions.pdf
-├── Table-NRMS-AE.xlsx              # final scores (tuned GAIN) and chosen parameters
-├── tuning_results.xlsx             # before/after comparison and full tuning record
-├── comparison_results.xlsx         # tuned GAIN vs untuned GAIN vs Mean vs Median, all variants
+├── Table-NRMS-AE.xlsx              # final scores (grid-search GAIN) and chosen parameters
+├── tuning_results.xlsx             # grid search: before/after comparison and full tuning record
+├── comparison_results.xlsx         # grid vs random-search vs untuned GAIN vs Mean vs Median, all variants
+├── tuning_results_random_search.xlsx      # earlier random search (kept for comparison)
+├── comparison_results_random_search.xlsx  # earlier random search comparison
 ├── data/
 │   ├── incomplete_datasets/        # course input: incomplete datasets
 │   ├── original_datasets/          # course input: complete datasets for NRMS/AE
-│   ├── results_tuned/              # tuned imputed datasets (submission)
+│   ├── results_tuned/              # grid-search imputed datasets (submission)
 │   │   └── KDD_sample5k/           # KDD imputed sample files, row indices and matching original rows
+│   ├── results_random_search/      # imputed datasets from the earlier random search
 │   ├── results/                    # older untuned imputed datasets and comparison outputs
-│   ├── tuning/                     # tuning records (JSON cache, Excel copies in tuning/excel/, logs)
+│   ├── tuning_grid/                # grid-search records (JSON cache, Excel copies in excel/, logs)
+│   ├── tuning/                     # random-search records
 │   └── backups/                    # earlier copies of Table-NRMS-AE.xlsx
 ├── src/
 │   ├── data_loader.py
@@ -73,22 +80,24 @@ pip install numpy pandas scikit-learn torch openpyxl matplotlib
 ## Hyperparameter Tuning (main workflow)
 
 ```bash
-python3 main.py --tune                    # all datasets except full KDD (see below)
+python3 main.py --tune                    # grid search + final runs for all datasets (KDD on its 5,000-row sample)
 python3 main.py --tune --dataset Iris     # one dataset
-python -m src.tuning --kdd-sample         # KDD on the 5,000-row sample
-python -m src.tuning --summary            # rebuild tuning_results.xlsx, comparison_results.xlsx and tuning/excel/ from saved results
+python -m src.tuning --kdd-sample         # KDD only, on the 5,000-row sample
+python -m src.tuning --summary            # rebuild tuning_results.xlsx, comparison_results.xlsx and tuning_grid/excel/ from saved results
 ```
 
 Use the dataset names from the table: `Iris`, `Wine`, `Glass`, `Sheart`, `BUPA`, `Ionosphere`, `Sonar`, `4-gauss`, `BCW`, `PID`, `DERM`, `Difdoug`, `CNP`, `Yeast`, `Spam`, `Letter`, `TTTEG`, `HOV`, `MUSH`, `Splice`, `C4`, `Aheart`, `Credit`, `Abalone`, `Adult`.
 
-Results are cached in `data/tuning/`, so a finished dataset is skipped and an interrupted run resumes where it stopped. To retrain a dataset from scratch, delete its cache first:
+Results are cached in `data/tuning_grid/`, so finished work is skipped and an interrupted run resumes where it stopped. To retrain a dataset from scratch, delete its cache first:
 
 ```bash
-rm data/tuning/Iris_tuning.json data/tuning/variants/Iris_*.json
+rm data/tuning_grid/Iris_tuning.json data/tuning_grid/partial/Iris_*.json data/tuning_grid/variants/Iris_*.json
 python3 main.py --tune --dataset Iris
 ```
 
-For KDD, the cache files are `data/tuning/KDD_tuning.json` and `data/tuning/variants_kdd_sample/KDD_*.json`.
+For KDD, the cache files are `data/tuning_grid/KDD_tuning.json`, `data/tuning_grid/partial/KDD_*.json` and `data/tuning_grid/variants_kdd_sample/KDD_*.json`.
+
+`src/tuning.py` now does grid search only. The earlier random-search code was removed; its saved results (`data/tuning/`, `data/results_random_search/`, `*_random_search.xlsx`) are kept as a record but are no longer produced or read by the code.
 
 Do not run two commands at the same time. They all write to `Table-NRMS-AE.xlsx`.
 
@@ -98,26 +107,22 @@ The original datasets are never used to choose parameters. They are only used fo
 
 1. **Tuning variants.** Each dataset uses three of its variants for tuning: `C_5`, `AL_10` and `NN_20`.
 2. **Validation set.** In each tuning variant, 10% of the *observed* cells are hidden. Their true values are known from the incomplete file itself. Datasets with more than 5,000 rows are randomly subsampled to 5,000 rows for tuning.
-3. **Candidates.** Twelve configurations are trained on each tuning variant:
-   - the previous untuned setting
-   - the defaults from the GAIN paper
-   - 10 seeded random draws from the grid below
+3. **Grid search.** Every combination in the grid below (3 × 3 × 3 × 3 = 81 configurations) is trained on each tuning variant. The old untuned setting is also scored on the same cells, as a reference only.
 4. **Scoring.** Each candidate imputes the hidden cells and is scored with NRMS for numeric columns, 1 − AE for categorical columns, or their sum for mixed data. Lower is better.
 5. **Selection.** The candidate with the lowest mean score over the three variants is used for every variant of that dataset. Its final scores against the original data go into `Table-NRMS-AE.xlsx`, and its settings into the `Key Parameters` column.
 
-| Parameter | Values searched |
+| Parameter | Grid values |
 |---|---|
-| Training iterations | 2,000 / 5,000 / 10,000 (or the old 200 epochs) |
-| Batch size | 64 / 128 / 256 (or the old 32) |
+| Training iterations | 2,000 / 5,000 / 10,000 |
 | α (reconstruction weight) | 10 / 100 / 1,000 |
 | Hint rate | 0.5 / 0.7 / 0.9 |
-| Learning rate | 0.0005 / 0.001 / 0.002 |
 | Hidden layer width | 1× / 2× / 4× the number of features |
+| Batch size | fixed at 256 |
+| Learning rate | fixed at 0.002 |
 
-- **Fixed candidates:**
-  - Untuned setting: 200 epochs, batch 32, α = 100, hint 0.9, lr 0.001, hidden width 2×.
-  - GAIN paper defaults: 10,000 iterations, batch 128, α = 100, hint 0.9, lr 0.001, hidden width 1×.
-- **Search cost:** 12 candidates × 3 variants × 26 datasets = 936 training runs, or 4.76 million training iterations. That took about 25 minutes with 6 parallel processes on an Apple M3.
+- **Why batch size and learning rate are fixed:** a full grid over all six hyperparameters would be 729 configurations per dataset, about 17–20 hours of compute. In the earlier random search, batch 256 and learning rate 0.002 were the values chosen most often, so they are fixed and the remaining four are searched exhaustively.
+- **Search cost:** 81 configurations × 3 variants × 26 datasets = 6,318 training runs, or about 35.8 million training iterations (27 × (2,000 + 5,000 + 10,000) per variant × 78 variants), plus one untuned reference run per variant.
+- **Earlier random search (kept for comparison):** 12 candidates per dataset (the untuned setting, the GAIN paper's defaults, and 10 seeded random draws from a 729-point grid that also varied batch size {64, 128, 256} and learning rate {0.0005, 0.001, 0.002}). Its results are in `tuning_results_random_search.xlsx`, `comparison_results_random_search.xlsx` and `data/results_random_search/`.
 
 ### Computational complexity
 
@@ -125,7 +130,7 @@ The original datasets are never used to choose parameters. They are only used fo
 - **Epoch-based training (old setting):** O(epochs · n · d · h), which grows linearly with n. For example, C4 took about 320 s per variant before tuning and about 5 s after.
 - **Imputation pass:** O(n · d · h).
 - **Memory:** O(n · d) for the data and O(d · h) for the network weights.
-- **Tuning:** about 3 × Σ(candidate iterations) × O(b · d · h) per dataset. This stays bounded for large datasets because tuning uses at most 5,000 rows.
+- **Tuning:** about 3 × Σ(candidate iterations) × O(b · d · h) per dataset, plus one imputation pass over at most 5,000 rows per candidate. This stays bounded for large datasets because tuning uses at most 5,000 rows.
 
 ### KDD
 
@@ -135,19 +140,20 @@ These files in `data/results_tuned/KDD_sample5k/` let the scores be checked:
 - `KDD_sample_row_indices.xlsx`: which original rows were used
 - `KDD_original_sample.xlsx`: the matching rows of the complete dataset
 
-`data/results_tuned/` also contains 12 full-size KDD imputed files from an earlier full-data run that was stopped. They are not used in the table.
+`data/results_random_search/` also contains 12 full-size KDD imputed files from an earlier full-data run that was stopped. They are not used anywhere.
 
 ### Tuning outputs
 
 | File | Contents |
 |---|---|
-| `Table-NRMS-AE.xlsx` | Tuned NRMS/AE, chosen parameters (`Key Parameters`) and runtime for all 1,144 variants. The summary block at the bottom has per-dataset averages and dataset sizes. |
-| `tuning_results.xlsx` | Four sheets: Before vs After, Chosen Parameters, Candidate Scores, Per Variant |
-| `comparison_results.xlsx` | Four sheets: Comparison (tuned GAIN, untuned GAIN, Mean and Median for each of the 1,144 variants), Method Summary, Win Rates, Per Dataset |
-| `data/results_tuned/<variant>_imputed.xlsx` | Tuned imputed datasets (1,100 files) |
+| `Table-NRMS-AE.xlsx` | Grid-search NRMS/AE, chosen parameters (`Key Parameters`) and runtime for all 1,144 variants. The summary block at the bottom has per-dataset averages and dataset sizes. |
+| `tuning_results.xlsx` | Four sheets: Before vs After (untuned, random-search and grid-search GAIN, Mean, Median), Chosen Parameters, Candidate Scores (all 81 × 3 per dataset), Per Variant |
+| `comparison_results.xlsx` | Four sheets: Comparison (grid-search GAIN, random-search GAIN, untuned GAIN, Mean and Median for each of the 1,144 variants), Method Summary, Win Rates, Per Dataset |
+| `data/results_tuned/<variant>_imputed.xlsx` | Grid-search imputed datasets (1,100 files) |
 | `data/results_tuned/KDD_sample5k/` | KDD imputed sample files (44), plus the sample's row indices and original rows |
-| `data/tuning/excel/<dataset>_tuning.xlsx` | Per-dataset tuning record: chosen parameters, all candidate scores, variant results |
-| `data/tuning/*.json`, `data/tuning/variants*/` | Cache used to resume runs (same information as the Excel files) |
+| `data/tuning_grid/excel/<dataset>_tuning.xlsx` | Per-dataset tuning record: chosen parameters, all candidate scores, variant results |
+| `data/tuning_grid/*.json`, `partial/`, `variants*/` | Cache used to resume runs (same information as the Excel files) |
+| `data/backups/Table-NRMS-AE.random-search.xlsx`, `comparison_results.random-search.xlsx` | The table and comparison file with random-search results, before grid search |
 | `data/backups/Table-NRMS-AE.before-tuning.xlsx` | The table before tuning |
 | `data/backups/Table-NRMS-AE.before-summary-rebuild.xlsx` | The table before its summary block was rebuilt |
 | `data/backups/comparison_results.before-tuning.xlsx` | The comparison file before tuning |

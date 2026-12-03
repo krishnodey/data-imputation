@@ -1,0 +1,1 @@
+{"Datasets": "Yeast_NN_5", "NRMS": 0.06280086190662042, "AE": null, "Key Parameters": "iterations=2000, batch=256, alpha=10, hint=0.7, lr=0.002, hidden=1d", "Runtime_s": 2.752860042033717, "Mean_NRMS": 0.06327987111584918, "Mean_AE": null, "Median_NRMS": 0.06547277564929235, "Median_AE": null, "Rows": 1484, "Missing_Rate": 0.04986522911051213}

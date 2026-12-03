@@ -1,0 +1,1 @@
+{"Datasets": "Spam_AG_20", "NRMS": 2.2345695993379, "AE": null, "Key Parameters": "iterations=10000, batch=256, alpha=100, hint=0.5, lr=0.002, hidden=2d", "Runtime_s": 33.179508250090294, "Mean_NRMS": 0.537266576129229, "Mean_AE": null, "Median_NRMS": 0.5613668836848368, "Median_AE": null, "Rows": 4597, "Missing_Rate": 0.1991840597796427}

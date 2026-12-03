@@ -1,0 +1,1 @@
+{"Datasets": "TTTEG_C_5", "NRMS": null, "AE": 0.4176334106728538, "Key Parameters": "iterations=10000, batch=256, alpha=1000, hint=0.5, lr=0.002, hidden=1d", "Runtime_s": 12.704580499907024, "Mean_NRMS": null, "Mean_AE": 0.43155452436194897, "Median_NRMS": null, "Median_AE": 0.43155452436194897, "Rows": 958, "Missing_Rate": 0.04998840176293203}

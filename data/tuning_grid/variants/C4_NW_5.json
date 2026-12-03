@@ -1,0 +1,1 @@
+{"Datasets": "C4_NW_5", "NRMS": null, "AE": 0.8279751394872519, "Key Parameters": "iterations=2000, batch=256, alpha=10, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 4.498129167011939, "Mean_NRMS": null, "Mean_AE": 0.8150716858535207, "Median_NRMS": null, "Median_AE": 0.8150716858535207, "Rows": 67557, "Missing_Rate": 0.049901423630274826}

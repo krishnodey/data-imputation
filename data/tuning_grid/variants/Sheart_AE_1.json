@@ -1,0 +1,1 @@
+{"Datasets": "Sheart_AE_1", "NRMS": 0.01407606327343552, "AE": 0.5333333333333333, "Key Parameters": "iterations=5000, batch=256, alpha=10, hint=0.9, lr=0.002, hidden=1d", "Runtime_s": 5.3700149999931455, "Mean_NRMS": 0.014177617650574792, "Mean_AE": 0.6, "Median_NRMS": 0.015201717065338249, "Median_AE": 0.6, "Rows": 270, "Missing_Rate": 0.006837606837606838}

@@ -1,0 +1,1 @@
+{"Datasets": "BCW_AG_5", "NRMS": null, "AE": 0.4965753424657534, "Key Parameters": "iterations=10000, batch=256, alpha=10, hint=0.7, lr=0.002, hidden=4d", "Runtime_s": 13.78974666702561, "Mean_NRMS": null, "Mean_AE": 0.5308219178082192, "Median_NRMS": null, "Median_AE": 0.5308219178082192, "Rows": 683, "Missing_Rate": 0.04750284691719538}

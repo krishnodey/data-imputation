@@ -1,7 +1,7 @@
 
+import itertools
 import json
 import os
-import random
 import re
 import shutil
 import time
@@ -21,10 +21,11 @@ from src.result_store import upsert_rows
 RESULTS_TABLE = "Table-NRMS-AE.xlsx"
 INCOMPLETE_DIR = "data/incomplete_datasets"
 ORIGINAL_DIR = "data/original_datasets"
-TUNED_RESULT_DIR = "data/results_tuned"
-TUNING_DIR = "data/tuning"
-SUMMARY_PATH = "tuning_results.xlsx"
 BACKUP_PATH = "data/backups/Table-NRMS-AE.before-tuning.xlsx"
+
+TUNED_RESULT_DIR = "data/results_tuned"
+TUNING_DIR = "data/tuning_grid"
+SUMMARY_PATH = "tuning_results.xlsx"
 
 VALIDATION_FRACTION = 0.10
 TUNE_MAX_ROWS = 5000
@@ -35,33 +36,22 @@ VARIANT_PATTERN = re.compile(r"^.+_[A-Z]+_\d+$")
 # The configuration used before tuning (epoch-based training).
 UNTUNED_CONFIG = {"iterations": None, "epochs": 200, "batch_size": 32, "alpha": 100,
                   "p_hint": 0.9, "lr": 1e-3, "hidden_mult": 2}
-# The defaults recommended in the original GAIN paper (Yoon et al., 2018).
-PAPER_CONFIG = {"iterations": 10000, "epochs": None, "batch_size": 128, "alpha": 100,
-                "p_hint": 0.9, "lr": 1e-3, "hidden_mult": 1}
-SEARCH_SPACE = {
+
+# Grid search: every combination of these values (3^4 = 81 configurations).
+# Batch size and learning rate are fixed to keep the search affordable.
+GRID_SPACE = {
     "iterations": [2000, 5000, 10000],
-    "batch_size": [64, 128, 256],
     "alpha": [10, 100, 1000],
     "p_hint": [0.5, 0.7, 0.9],
-    "lr": [5e-4, 1e-3, 2e-3],
     "hidden_mult": [1, 2, 4],
 }
-N_RANDOM_CANDIDATES = 10
+GRID_FIXED = {"batch_size": 256, "lr": 2e-3, "epochs": None}
 
 
 def candidate_configs():
-    #Two anchor configurations plus a seeded random sample of the search space.
-    rng = random.Random(TUNING_SEED)
-    candidates = [dict(UNTUNED_CONFIG), dict(PAPER_CONFIG)]
-    seen = {json.dumps(c, sort_keys=True) for c in candidates}
-    while len(candidates) < 2 + N_RANDOM_CANDIDATES:
-        config = {key: rng.choice(values) for key, values in SEARCH_SPACE.items()}
-        config["epochs"] = None
-        key = json.dumps(config, sort_keys=True)
-        if key not in seen:
-            seen.add(key)
-            candidates.append(config)
-    return candidates
+    #Every combination in the grid.
+    keys = list(GRID_SPACE)
+    return [{**GRID_FIXED, **dict(zip(keys, values))} for values in itertools.product(*GRID_SPACE.values())]
 
 
 def describe_config(config):
@@ -100,7 +90,7 @@ def _prepare(dataset_name):
 
 
 def _worker_init():
-    #Small networks train faster single-threaded; parallelism comes from processes.
+    #Small networks train faster single-threaded
     torch.set_num_threads(1)
 
 
@@ -132,62 +122,84 @@ def validation_score(prepared, data, mask, holdout, imputed_scaled):
     return score, nrms, ae
 
 
-def tune_base(base, tuning_variants):
-    #Run the candidate search for one base dataset and return the chosen configuration.
-    cache_path = os.path.join(TUNING_DIR, f"{base}_tuning.json")
+def tune_variant(base, variant, v_idx):
+    #Score every grid configuration (and the untuned reference) on one tuning variant.
+    cache_path = os.path.join(TUNING_DIR, "partial", f"{variant}.json")
     if os.path.exists(cache_path):
         with open(cache_path) as handle:
             return json.load(handle)
 
     start = time.perf_counter()
     candidates = candidate_configs()
-    rng = np.random.default_rng(TUNING_SEED)
-    candidate_rows = []
-    scores = np.zeros((len(candidates), len(tuning_variants)))
-    rows_used = None
-    for v_idx, variant in enumerate(tuning_variants):
-        prepared = _prepare(variant)
-        data, mask = prepared.incomplete_data, prepared.mask
-        if data.shape[0] > TUNE_MAX_ROWS:
-            rows = np.sort(rng.choice(data.shape[0], TUNE_MAX_ROWS, replace=False))
-            data, mask = data[rows], mask[rows]
-        rows_used = data.shape[0]
-        holdout = (mask == 1) & (rng.random(mask.shape) < VALIDATION_FRACTION)
-        train_mask = mask.copy()
-        train_mask[holdout] = 0.0
-        train_data = data.copy()
-        train_data[holdout] = 0.0
+    rng = np.random.default_rng([TUNING_SEED, v_idx])
+    prepared = _prepare(variant)
+    data, mask = prepared.incomplete_data, prepared.mask
+    if data.shape[0] > TUNE_MAX_ROWS:
+        rows = np.sort(rng.choice(data.shape[0], TUNE_MAX_ROWS, replace=False))
+        data, mask = data[rows], mask[rows]
+    holdout = (mask == 1) & (rng.random(mask.shape) < VALIDATION_FRACTION)
+    train_mask = mask.copy()
+    train_mask[holdout] = 0.0
+    train_data = data.copy()
+    train_data[holdout] = 0.0
 
-        for c_idx, config in enumerate(candidates):
-            t0 = time.perf_counter()
-            generator = train_gain(train_data, train_mask, **_train_kwargs(config))
-            imputed = run_imputation_pipeline(generator, train_data, train_mask)
-            score, nrms, ae = validation_score(prepared, data, mask, holdout, imputed)
-            scores[c_idx, v_idx] = score
-            candidate_rows.append({
-                "Dataset": base, "Candidate": c_idx, "Tuning_Variant": variant,
-                "Key Parameters": describe_config(config), "Val_NRMS": nrms, "Val_AE": ae,
-                "Val_Score": score, "Train_s": time.perf_counter() - t0,
-            })
-        print(f"[tune] {base}: finished tuning variant {variant} ({v_idx + 1}/{len(tuning_variants)})", flush=True)
+    def evaluate(config):
+        t0 = time.perf_counter()
+        generator = train_gain(train_data, train_mask, **_train_kwargs(config))
+        imputed = run_imputation_pipeline(generator, train_data, train_mask)
+        score, nrms, ae = validation_score(prepared, data, mask, holdout, imputed)
+        return score, nrms, ae, time.perf_counter() - t0
 
+    rows_out, scores = [], []
+    for c_idx, config in enumerate(candidates):
+        score, nrms, ae, seconds = evaluate(config)
+        scores.append(score)
+        rows_out.append({
+            "Dataset": base, "Candidate": c_idx, "Tuning_Variant": variant,
+            "Key Parameters": describe_config(config), "Val_NRMS": nrms, "Val_AE": ae,
+            "Val_Score": score, "Train_s": seconds,
+        })
+    # The untuned setting is scored for reference only; it is not a grid candidate.
+    untuned_score = evaluate(UNTUNED_CONFIG)[0]
+
+    result = {"Dataset": base, "Tuning_Variant": variant, "scores": scores, "untuned_score": untuned_score,
+              "rows_used": int(data.shape[0]), "time_s": time.perf_counter() - start, "candidate_rows": rows_out}
+    with open(cache_path, "w") as handle:
+        json.dump(result, handle)
+    print(f"[tune] {variant}: scored {len(candidates)} candidates in {result['time_s']:.0f}s", flush=True)
+    return result
+
+
+def tune_base(base, tuning_variants, partials=None):
+    #Combine the per-variant scores of one dataset and pick the configuration with the lowest mean score.
+    cache_path = os.path.join(TUNING_DIR, f"{base}_tuning.json")
+    if os.path.exists(cache_path):
+        with open(cache_path) as handle:
+            return json.load(handle)
+    if partials is None:
+        partials = [tune_variant(base, variant, v_idx) for v_idx, variant in enumerate(tuning_variants)]
+
+    candidates = candidate_configs()
+    scores = np.array([p["scores"] for p in partials]).T  # candidates x variants
     mean_scores = scores.mean(axis=1)
     best = int(np.argmin(mean_scores))
     result = {
         "Dataset": base,
+        "search": "grid",
+        "n_candidates": len(candidates),
         "best_index": best,
         "best_config": candidates[best],
         "best_val_score": float(mean_scores[best]),
-        "untuned_val_score": float(mean_scores[0]),
+        "untuned_val_score": float(np.mean([p["untuned_score"] for p in partials])),
         "tuning_variants": list(tuning_variants),
-        "tuning_rows": int(rows_used),
-        "tuning_time_s": time.perf_counter() - start,
-        "candidate_rows": candidate_rows,
+        "tuning_rows": int(partials[-1]["rows_used"]),
+        "tuning_time_s": float(sum(p["time_s"] for p in partials)),
+        "candidate_rows": [row for p in partials for row in p["candidate_rows"]],
     }
     with open(cache_path, "w") as handle:
         json.dump(result, handle)
     print(f"[tune] {base}: chose candidate {best} ({describe_config(candidates[best])}) "
-          f"val score {mean_scores[best]:.4f} vs untuned {mean_scores[0]:.4f}", flush=True)
+          f"val score {mean_scores[best]:.4f} vs untuned {result['untuned_val_score']:.4f}", flush=True)
     return result
 
 
@@ -456,9 +468,10 @@ def _base_size(base):
     return os.path.getsize(original_path) if os.path.exists(original_path) else 0
 
 
-def run_tuning(datasets=None, workers=6, large_workers=3, large_threshold_bytes=20_000_000):
+def run_tuning(datasets=None, workers=6):
     os.makedirs(TUNED_RESULT_DIR, exist_ok=True)
     os.makedirs(os.path.join(TUNING_DIR, "variants"), exist_ok=True)
+    os.makedirs(os.path.join(TUNING_DIR, "partial"), exist_ok=True)
     if not os.path.exists(BACKUP_PATH):
         shutil.copy2(RESULTS_TABLE, BACKUP_PATH)
         print(f"Backed up {RESULTS_TABLE} to {BACKUP_PATH}")
@@ -468,45 +481,48 @@ def run_tuning(datasets=None, workers=6, large_workers=3, large_threshold_bytes=
         wanted = {d.lower() for d in datasets}
         by_base = {b: v for b, v in by_base.items() if b.lower() in wanted}
     bases = sorted(by_base, key=_base_size, reverse=True)
-    print(f"Tuning {len(bases)} dataset(s): {', '.join(bases)}", flush=True)
+    print(f"grid search: {len(candidate_configs())} candidates, {len(bases)} dataset(s): {', '.join(bases)}", flush=True)
 
-    # Phase 1: hyperparameter search per base dataset.
+    # Phase 1: score every candidate on every tuning variant (one job per variant for load balance).
+    tuning_variants = {b: _pick_tuning_variants(b, by_base[b]) for b in bases}
+    partials = {b: [None] * len(v) for b, v in tuning_variants.items()}
     tuning = {}
     with ProcessPoolExecutor(max_workers=workers, initializer=_worker_init) as pool:
-        futures = {pool.submit(tune_base, b, _pick_tuning_variants(b, by_base[b])): b for b in bases}
+        futures = {
+            pool.submit(tune_variant, b, variant, v_idx): (b, v_idx)
+            for b in bases for v_idx, variant in enumerate(tuning_variants[b])
+        }
         for future in as_completed(futures):
-            base = futures[future]
+            base, v_idx = futures[future]
             try:
-                tuning[base] = future.result()
+                partials[base][v_idx] = future.result()
             except Exception as exc:
-                print(f"[tune] {base} FAILED: {exc}", flush=True)
+                print(f"[tune] {tuning_variants[base][v_idx]} FAILED: {exc}", flush=True)
+                continue
+            if all(p is not None for p in partials[base]):
+                tuning[base] = tune_base(base, tuning_variants[base], partials[base])
 
-    # Phase 2: final runs on every variant with the chosen configuration.
-    small = [b for b in bases if b in tuning and _base_size(b) < large_threshold_bytes]
-    large = [b for b in bases if b in tuning and _base_size(b) >= large_threshold_bytes]
+    # Phase 2: final runs on every variant with the chosen configuration (KDD runs on its sample below).
     results = []
-    total = sum(len(by_base[b]) for b in tuning)
-    for group, n_workers in ((small, workers), (large, large_workers)):
-        if not group:
-            continue
-        with ProcessPoolExecutor(max_workers=n_workers, initializer=_worker_init) as pool:
-            futures = {
-                pool.submit(run_variant, name, tuning[b]["best_config"]): name
-                for b in group for name in by_base[b]
-            }
-            for future in as_completed(futures):
-                name = futures[future]
-                try:
-                    row = future.result()
-                except Exception as exc:
-                    print(f"[run] {name} FAILED: {exc}", flush=True)
-                    continue
-                results.append(row)
-                upsert_rows(RESULTS_TABLE, [{k: row[k] for k in ("Datasets", "NRMS", "AE", "Key Parameters", "Runtime_s")}], ["Datasets"])
-                print(f"[run] {len(results)}/{total} {name} | NRMS {row['NRMS']} | AE {row['AE']} | {row['Runtime_s']:.1f}s", flush=True)
+    names = [name for b in bases if b in tuning and b != "KDD" for name in by_base[b]]
+    with ProcessPoolExecutor(max_workers=workers, initializer=_worker_init) as pool:
+        futures = {pool.submit(run_variant, name, tuning[name.split("_")[0]]["best_config"]): name for name in names}
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                row = future.result()
+            except Exception as exc:
+                print(f"[run] {name} FAILED: {exc}", flush=True)
+                continue
+            results.append(row)
+            upsert_rows(RESULTS_TABLE, [{k: row[k] for k in ("Datasets", "NRMS", "AE", "Key Parameters", "Runtime_s")}], ["Datasets"])
+            print(f"[run] {len(results)}/{len(names)} {name} | NRMS {row['NRMS']} | AE {row['AE']} | {row['Runtime_s']:.1f}s", flush=True)
 
-    # Rebuild from all cached results so a single-dataset run keeps the other datasets in the summary.
-    rebuild_summary()
+    if "KDD" in tuning:
+        run_kdd_sample(workers=min(workers, 4))
+    else:
+        # Rebuild from all cached results so a single-dataset run keeps the other datasets in the summary.
+        rebuild_summary()
     return tuning, results
 
 
@@ -550,7 +566,7 @@ def write_summary(tuning, results):
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Tune GAIN hyperparameters per dataset")
+    parser = argparse.ArgumentParser(description="Tune GAIN hyperparameters per dataset with an 81-configuration grid search")
     parser.add_argument("--datasets", type=str, help="Comma-separated base dataset names (default: all)")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--kdd-sample", action="store_true", help="Run all KDD variants on a 5,000-row random sample")
